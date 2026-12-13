@@ -126,4 +126,50 @@ const nav = [
 			border-left: none;
 		}
 	}
+
+	:global(.dusk) .sidebar {
+		position: absolute;
+		z-index: 1;
+		inset: 0 var(--edge) auto;
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0;
+		padding: .35cqw 0;
+		border: none;
+	}
+	:global(.dusk) .brand {
+		font: 400 clamp(1.65rem, 2.65cqw, 2.55rem)/1.3 var(--script);
+		transform: rotate(-3deg);
+	}
+	:global(.dusk) .square, :global(.dusk) .sidebar .series { display: none; }
+	:global(.dusk) .nav {
+		flex-direction: row;
+		gap: 3.2cqw;
+		font: 400 clamp(.88rem, 1.45cqw, 1.4rem)/1.4 var(--font-mono);
+	}
+	:global(.dusk) .nav a {
+		position: relative;
+		padding: .5em 0;
+		border: 0;
+		color: var(--title);
+		font-weight: 400;
+	}
+	:global(.dusk) .nav a:hover { color: var(--blue); }
+	:global(.dusk) .nav [aria-current='page']::after {
+		content: '';
+		position: absolute;
+		left: -2%;
+		bottom: .25em;
+		width: 105%;
+		height: .17em;
+		background: var(--green);
+		clip-path: polygon(0 48%, 9% 28%, 84% 0, 100% 43%, 45% 90%, 2% 70%);
+		transform: rotate(-1.8deg);
+	}
+	@media (max-width: 680px) {
+		:global(.dusk) .sidebar { padding: .8rem 0; }
+		:global(.dusk) .brand { font-size: clamp(1.25rem, 6.2cqw, 1.9rem); }
+		:global(.dusk) .nav { gap: 3cqw; font-size: clamp(.7rem, 3cqw, .95rem); }
+	}
 </style>
