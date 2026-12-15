@@ -1,0 +1,262 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+	headings: MarkdownHeading[];
+	lang: string;
+}
+
+const { headings, lang } = Astro.props;
+const label = 'On this page';
+const sections: { heading: MarkdownHeading; children: MarkdownHeading[] }[] = [];
+for (const heading of headings) {
+	const parent = sections.at(-1);
+	if (heading.depth === 3 && parent?.heading.depth === 2) {
+		parent.children.push(heading);
+	} else {
+		sections.push({ heading, children: [] });
+	}
+}
+---
+
+<details class="toc">
+	<summary>
+		<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+			<path d="M2 3h1m3 0h8M2 8h1m3 0h8M2 13h1m3 0h8" />
+		</svg>
+		{label}
+		<span class="current"></span>
+		<span class="chevron"></span>
+	</summary>
+	<nav aria-label={label}>
+		{
+			sections.map(({ heading, children }) => (
+				<div class="section">
+					<a href={`#${heading.slug}`}>{heading.text}</a>
+					{children.length > 0 && (
+						<details>
+							<summary
+								aria-label={lang === 'zh-CN' ? `小节「${heading.text}」` : `Subsections of ${heading.text}`}
+							>
+								<span class="chevron"></span>
+							</summary>
+							{children.map((child) => (
+								<a href={`#${child.slug}`}>{child.text}</a>
+							))}
+						</details>
+					)}
+				</div>
+			))
+		}
+	</nav>
+</details>
+
+<script>
+	const toc = document.querySelector<HTMLDetailsElement>('.toc');
+	if (toc) {
+		const list = toc.querySelector('nav')!;
+		const current = toc.querySelector('.current')!;
+		const wide = window.matchMedia('(min-width: 1100px)');
+		const entries = Array.from(list.querySelectorAll('a'), (link) => ({
+			link,
+			target: document.getElementById(decodeURIComponent(link.hash.slice(1)))!,
+			group: link.closest('.section')!.querySelector('details'),
+		}));
+		// Use the anchor's landing position even when two headings are adjacent.
+		const readingLine = parseFloat(getComputedStyle(entries[0].target).scrollMarginTop) + 16;
+		let active: (typeof entries)[number] | undefined;
+
+		// Only scroll the outline itself, so reading never moves the page.
+		function revealActive() {
+			if (!active || !toc?.open) return;
+			const item = active.link.getBoundingClientRect();
+			const box = list.getBoundingClientRect();
+			if (item.top < box.top || item.bottom > box.bottom) {
+				list.scrollTop += item.top - box.top - box.height / 3;
+			}
+		}
+
+		function update() {
+			const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+			const next = atEnd
+				? entries.at(-1)
+				: entries.findLast(({ target }) => target.getBoundingClientRect().top <= readingLine);
+			if (active === next) return;
+
+			active?.link.removeAttribute('aria-current');
+			if (active?.group && active.group !== next?.group) active.group.open = false;
+			active = next;
+			if (active?.group) active.group.open = true;
+			active?.link.setAttribute('aria-current', 'location');
+			current.textContent = active?.link.textContent ?? '';
+			if (!active) list.scrollTop = 0;
+			revealActive();
+		}
+
+		toc.open = wide.matches;
+		wide.addEventListener('change', () => {
+			toc.open = wide.matches;
+		});
+		toc.addEventListener('toggle', revealActive);
+		document.addEventListener('click', (event) => {
+			if (wide.matches || !toc.open || !(event.target instanceof Element)) return;
+			if (!toc.contains(event.target) || event.target.closest('a')) toc.open = false;
+		});
+		toc.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && toc.open) {
+				toc.open = false;
+				toc.querySelector('summary')!.focus();
+			}
+		});
+		window.addEventListener('scroll', update, { passive: true });
+		window.addEventListener('resize', () => {
+			update();
+			revealActive();
+		});
+		window.addEventListener('load', update);
+		update();
+	}
+</script>
+
+<style>
+	.toc {
+		position: sticky;
+		top: 3.5rem;
+		grid-area: 1 / 2;
+		align-self: start;
+		padding: 0 1.25rem 0 0.75rem;
+		font-size: 0.85rem;
+		line-height: 1.55;
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		cursor: pointer;
+		color: var(--text-muted);
+		list-style: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	.toc > summary {
+		gap: 0.6rem;
+		height: 1.75rem;
+		color: var(--title);
+		font-weight: 600;
+	}
+	svg {
+		stroke: currentColor;
+		stroke-width: 1.5;
+		stroke-linecap: round;
+	}
+	.chevron {
+		width: 0.48rem;
+		height: 0.48rem;
+		border-right: 1.5px solid;
+		border-bottom: 1.5px solid;
+		transform: rotate(-45deg);
+	}
+	details[open] > summary .chevron {
+		transform: translateY(-2px) rotate(45deg);
+	}
+	.toc > summary .chevron {
+		margin: 0 0.65rem 0 auto;
+		color: var(--text-muted);
+	}
+	.current {
+		display: none;
+	}
+	nav {
+		margin-top: 0.85rem;
+		max-height: calc(100dvh - 8rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: var(--border) transparent;
+	}
+	.section {
+		position: relative;
+	}
+	.section summary {
+		position: absolute;
+		top: 0;
+		right: 0;
+		justify-content: center;
+		width: 1.9rem;
+		height: 2rem;
+	}
+	a {
+		display: block;
+		padding: 0.33rem 0.25rem 0.33rem 0.9rem;
+		border-left: 2px solid var(--guideline);
+		color: color-mix(in srgb, var(--text) 75%, var(--text-muted));
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+	}
+	.section:has(details) > a {
+		padding-right: 1.9rem;
+	}
+	:where(.section details) a {
+		padding-left: 1.9rem;
+		font-size: 0.94em;
+		color: color-mix(in srgb, var(--text) 45%, var(--text-muted));
+	}
+	nav a[aria-current] {
+		border-color: var(--blue);
+		background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 6%, transparent), transparent);
+		font-weight: 600;
+	}
+	.toc a:is(:hover, [aria-current]),
+	.toc summary:hover {
+		color: var(--blue);
+	}
+	nav :focus-visible {
+		outline-offset: -2px;
+	}
+	@media (width < 1100px) {
+		.toc {
+			top: 0;
+			z-index: 2;
+			width: 100%;
+			max-width: var(--measure);
+			margin: 0 auto;
+			padding: 0;
+			background: var(--bg);
+			border-bottom: 1px solid var(--border);
+		}
+		.toc > summary {
+			height: 3rem;
+			padding: 0 1rem;
+			white-space: nowrap;
+		}
+		.current {
+			display: block;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			font-weight: 400;
+			color: var(--text-muted);
+		}
+		nav {
+			position: absolute;
+			width: 100%;
+			max-height: 65dvh;
+			margin: 0;
+			padding: 0.5rem 1rem 1rem;
+			background: var(--bg);
+			border-bottom: 1px solid var(--border);
+			box-shadow: 0 12px 20px rgb(0 0 0 / 6%);
+		}
+		.section summary {
+			width: 2.75rem;
+			height: 2.75rem;
+		}
+		.section:has(details) > a {
+			padding-right: 2.75rem;
+		}
+		a {
+			padding-block: 0.7rem;
+			text-wrap: wrap;
+		}
+	}
+</style>

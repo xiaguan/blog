@@ -17,6 +17,7 @@ const { lang = 'en', dusk = false, ...head } = Astro.props;
 		<div class="app">
 			<Sidebar />
 			<div class="page">
+				<slot name="outline" />
 				<main>
 					<slot />
 				</main>
@@ -41,6 +42,20 @@ const { lang = 'en', dusk = false, ...head } = Astro.props;
 	main {
 		flex: 1;
 		width: 100%;
+	}
+	@media (min-width: 1100px) {
+		.app:has(.page > .toc) {
+			max-width: 1340px;
+			grid-template-columns: minmax(200px, 1fr) minmax(0, calc(var(--measure) + 320px));
+		}
+		.page:has(> .toc) {
+			display: grid;
+			grid-template-columns: minmax(0, var(--measure)) minmax(240px, 1fr);
+			grid-template-rows: 1fr auto;
+		}
+		.page:has(> .toc) main {
+			grid-area: 1 / 1;
+		}
 	}
 	@media (max-width: 960px) {
 		.app {

@@ -1,7 +1,9 @@
 ---
+import type { MarkdownHeading } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { Image } from 'astro:assets';
 import 'katex/dist/katex.min.css';
+import ArticleOutline from '../components/ArticleOutline.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import { SERIES } from '../consts';
 import { isChinese, type Post, postHref } from '../lib/posts';
@@ -11,6 +13,7 @@ type Link = { title: string; href: string };
 
 type Props = CollectionEntry<'blog'>['data'] & {
 	pageType?: 'website' | 'article';
+	headings?: MarkdownHeading[];
 	newer?: Link;
 	older?: Link;
 	seriesParts?: Post[];
@@ -24,6 +27,7 @@ const {
 	updatedDate,
 	heroImage,
 	series,
+	headings = [],
 	pageType = 'article',
 	newer,
 	older,
@@ -31,13 +35,15 @@ const {
 	minutes,
 } = Astro.props;
 const isArticle = pageType === 'article';
+const lang = isChinese(title) ? 'zh-CN' : 'en';
+const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
 const socialImage = heroImage ? new URL(heroImage.src, Astro.site).href : undefined;
 const seriesInfo = series && SERIES[series.name];
 const pad = (n: number) => String(n).padStart(2, '0');
 ---
 
 <Page
-	lang={isChinese(title) ? 'zh-CN' : 'en'}
+	lang={lang}
 	title={title}
 	description={description}
 	type={pageType}
@@ -45,6 +51,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 	updatedDate={isArticle ? updatedDate : undefined}
 	image={socialImage}
 >
+	{outline.length > 1 && <ArticleOutline slot="outline" headings={outline} lang={lang} />}
 	<article>
 		<h1>{title}</h1>
 		{
@@ -140,6 +147,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 	}
 	.prose > :global(:first-child) {
 		margin-top: 0;
+	}
+	.prose :global(:is(h2, h3)[id]) {
+		scroll-margin-top: 4.5rem;
 	}
 	.references {
 		margin-top: 4.5rem;
