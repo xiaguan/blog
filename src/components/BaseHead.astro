@@ -12,6 +12,7 @@ interface Props {
 	pubDate?: Date;
 	updatedDate?: Date;
 	image?: string;
+	editions?: Record<'zh-CN' | 'en', string>;
 }
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
@@ -23,6 +24,7 @@ const {
 	pubDate,
 	updatedDate,
 	image,
+	editions,
 } = Astro.props;
 const metaTitle = title === SITE_TITLE ? title : `${title} | ${SITE_TITLE}`;
 const imageURL = image ? new URL(image, Astro.site).href : undefined;
@@ -82,6 +84,40 @@ const structuredData =
 
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
+{editions && Object.entries(editions).map(([lang, href]) => (
+	<link rel="alternate" hreflang={lang} href={new URL(href, Astro.site)} />
+))}
+{(editions || Astro.url.pathname === '/') && (
+	<script is:inline>
+		(() => {
+			const url = new URL(location.href);
+			const selected = url.searchParams.get('lang');
+			const english = document.querySelector('link[hreflang="en"]');
+			const key = 'blog-language';
+			let language = navigator.language.toLowerCase().split('-')[0] === 'zh' ? 'zh-CN' : 'en';
+			try {
+				language = localStorage.getItem(key) || language;
+				if (english && selected === document.documentElement.lang) {
+					localStorage.setItem(key, selected);
+					url.searchParams.delete('lang');
+					history.replaceState(history.state, '', url);
+					return;
+				}
+			} catch {
+				// The explicit switch also works when storage is disabled.
+			}
+			if (!english) {
+				document.documentElement.dataset.postLang = language;
+				return;
+			}
+			// Keep explicit English URLs and links to specific sections intact.
+			if (!selected && !url.hash && document.documentElement.lang === 'zh-CN' && language === 'en') {
+				url.pathname = new URL(english.href).pathname;
+				location.replace(url);
+			}
+		})();
+	</script>
+)}
 
 <!-- Primary Meta Tags -->
 <title>{metaTitle}</title>

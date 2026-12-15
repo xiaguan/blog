@@ -6,7 +6,15 @@ export type Post = CollectionEntry<'blog'>;
 const newestFirst = (a: Post, b: Post) =>
 	b.data.pubDate.valueOf() - a.data.pubDate.valueOf() || b.id.localeCompare(a.id);
 
-export const getSortedPosts = async () => (await getCollection('blog')).sort(newestFirst);
+// A sibling <slug>/en.md is another edition of the same post in lists, RSS and navigation.
+export const getSortedPosts = async () => {
+	const posts = await getCollection('blog');
+	const byId = new Map(posts.map((post) => [post.id, post]));
+	return posts
+		.filter((post) => !post.id.endsWith('/en'))
+		.sort(newestFirst)
+		.map((post) => ({ ...post, english: byId.get(`${post.id}/en`) }));
+};
 
 export const postHref = (post: Post) => `/blog/${post.id}/`;
 

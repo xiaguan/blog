@@ -58,7 +58,7 @@ const contributing = [
 						const date = post.data.pubDate;
 						return (
 							<li>
-								<a href={postHref(post)} title={post.data.description}>
+								<a href={postHref(post)} title={post.data.description} class:list={{ original: post.english }}>
 									<time class="mono" datetime={date.toISOString()}>{pad(date.getMonth() + 1)}.{pad(date.getDate())}</time>
 									<span>
 										{post.data.title}
@@ -82,6 +82,13 @@ const contributing = [
 									</span>
 									<span aria-hidden="true" class="arrow">↗</span>
 								</a>
+								{post.english && (
+									<a class="english" lang="en" href={postHref(post.english)} title={post.english.data.description}>
+										<time class="mono" datetime={date.toISOString()}>{pad(date.getMonth() + 1)}.{pad(date.getDate())}</time>
+										<span>{post.english.data.title}</span>
+										<span aria-hidden="true" class="arrow">↗</span>
+									</a>
+								)}
 							</li>
 						);
 					})}
@@ -222,6 +229,10 @@ const contributing = [
 		padding: .84cqw .6cqw;
 		font: 400 clamp(1.2rem, 1.96cqw, 1.9rem)/1.42 var(--serif);
 		letter-spacing: .012em;
+	}
+	:global(html:not([data-post-lang='en'])) .posts .english,
+	:global(html[data-post-lang='en']) .posts .original {
+		display: none;
 	}
 	.posts time {
 		color: var(--text-muted);

@@ -18,6 +18,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	older?: Link;
 	seriesParts?: Post[];
 	minutes?: number;
+	editions?: Record<'zh-CN' | 'en', string>;
 };
 
 const {
@@ -33,9 +34,11 @@ const {
 	older,
 	seriesParts = [],
 	minutes,
+	editions,
 } = Astro.props;
 const isArticle = pageType === 'article';
 const lang = isChinese(title) ? 'zh-CN' : 'en';
+const otherLang = lang === 'zh-CN' ? 'en' : 'zh-CN';
 const outline = headings.filter(({ depth }) => depth === 2 || depth === 3);
 const socialImage = heroImage ? new URL(heroImage.src, Astro.site).href : undefined;
 const seriesInfo = series && SERIES[series.name];
@@ -50,6 +53,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 	pubDate={isArticle ? pubDate : undefined}
 	updatedDate={isArticle ? updatedDate : undefined}
 	image={socialImage}
+	editions={editions}
 >
 	{outline.length > 1 && <ArticleOutline slot="outline" headings={outline} lang={lang} />}
 	<article>
@@ -64,6 +68,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 						</span>
 					)}
 					{minutes && <span>{minutes} min read</span>}
+					{editions && (
+						<a lang={otherLang} hreflang={otherLang} href={`${editions[otherLang]}?lang=${otherLang}`}>
+							{otherLang === 'en' ? 'English' : '中文'}
+						</a>
+					)}
 					{series && seriesInfo && (
 						<a href={`/#${series.name}`}>
 							{`${seriesInfo.title} ${pad(series.part)}/${pad(seriesParts.length)}`}
