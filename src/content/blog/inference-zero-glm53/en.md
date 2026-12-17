@@ -71,11 +71,11 @@ So what we control here is the arrival rate of new sessions. Sessions arrive ind
 
 The development set for the five-machine tests also has 140 sessions, but the tasks differ from those used for the two agent session plots above. They come from GLM-5.3, Exgentic, and LMCache traces and include conversations that have undergone context compaction. Timing starts on the first turn this time. We set `temperature=0` and `reasoning_effort=max` and let the model generate until EOS or a limit of 16,384 tokens.
 
-Astra ran 12 full replays on the development set. The plot shows them in chronological order. The vertical axis is the `rate` passed to `bench`, in new sessions per minute.
+Astra ran 12 full replays on the development set, plotted below in chronological order. The top panel shows the `rate` passed to `bench`, in new sessions per minute. The other two panels show the measured TTFT and TPOT, with open diamonds for P50 and solid circles for P99.
 
-![All 12 development replays on five machines, with 140 sessions each. Runs 2, 4, 6, and 10 failed the queueing check. The other 8 passed.](./images/cluster-history.png)
+![New session arrival rate, TTFT, and TPOT for 12 development replays on five machines. Each replay had 140 sessions. All met the latency targets, but runs 2, 4, 6, and 10 failed the queueing check.](./images/cluster-history.png)
 
-Across all 12 runs, the highest P99 TTFT was just 1.38 seconds, and the highest P99 TPOT was 21.88 ms. Both the engine and the load changed along the way. Only runs 10 and 12 used the same `bench --rate 5000` command.
+In the first run, at 60 new sessions per minute, the 140 sessions started over 140 seconds. That run passed, but we don’t know how high the original build could have gone. Run 9 passed at 4,000 sessions per minute. The next run failed at 5,000, so Astra backed off to 4,500 and, after that passed, tried 5,000 again. Both the engine and the load changed along the way. Only runs 10 and 12 used the same `bench --rate 5000` command.
 
 | | Run 10 | Run 12 |
 | --- | ---: | ---: |
@@ -85,7 +85,7 @@ Across all 12 runs, the highest P99 TTFT was just 1.38 seconds, and the highest 
 | Queue growth from Q2 to Q4 | 42.2% | 16.8% |
 | Passed | No | Yes |
 
-TTFT includes queueing time and ends when the client receives the first nonempty chunk of reasoning, text, or a tool call. For requests generating at least two tokens, TPOT is the time from that point to `[DONE]` divided by the number of output tokens minus one. Both runs met the limits of 2 seconds for P99 TTFT and 40 ms for P99 TPOT. The client also has to issue requests on schedule. If its P99 dispatch delay reaches 100 ms, we have to repeat the run.
+TTFT includes queueing time and ends when the client receives the first nonempty chunk of reasoning, text, or a tool call. For requests generating at least two tokens, TPOT is the time from that point to `[DONE]` divided by the number of output tokens minus one. The limits are 2 seconds for P99 TTFT and 40 ms for P99 TPOT. Across all 12 runs, the highest values were just 1.38 seconds and 21.88 ms respectively. The client also has to issue requests on schedule. If its P99 dispatch delay reaches 100 ms, we have to repeat the run.
 
 Runs 2, 4, 6, and 10 all failed the queueing check. With a finite set of requests, even if the engine can no longer keep up with arrivals, P99 can still meet the target if the client stops sending new requests soon enough. So during the window in which new sessions arrive, the evaluator also counts how many requests are still waiting for their first output.
 
@@ -103,6 +103,20 @@ If the mean increases from Q2 to Q3 and again from Q3 to Q4, and the Q4 mean exc
 Run 10 already used the cross-machine KV pool I’ll describe later. By run 12, Astra had increased the router’s penalty for busy workers, changed when workers run decode separately, and revised some GPU kernels. We ran each of these two builds once at 5,000 sessions per minute. We never tested the original build at that rate. So we can see the combined effect of the later changes here, but we can’t isolate the benefit of sharing KV across machines.
 
 I think it’s easy to misread `rate` here. With a fixed count of 140 sessions at 5,000 per minute, all 140 start within 1.68 seconds. Each quarter in the table spans only 420 ms. Run 12 generated 2,392,483 tokens in total, and by the time the last session finished, 28 minutes and 54 seconds had elapsed. What we measured was how five machines handled a burst like this. We still haven’t measured the steady-state load they can sustain if new coding agents keep arriving.
+
+### First-turn and follow-up latency
+
+The `rate` here directly controls only the first request in each of the 140 sessions. The timing of the remaining 3,799 requests depends on how long inference and tool calls take on previous turns. We computed P99 separately for these two groups in runs 10 and 12.
+
+![TTFT in runs 10 and 12. The left panel shows P50, P90, P95, and P99 across all 3,939 requests. The right panel shows P99 separately for the 140 first turns and 3,799 follow-ups.](./images/cluster-ttft.png)
+
+Across all 3,939 requests, median TTFT fell from 70 to 65 ms, and P99 fell from 484 to 383 ms, a 20.8% drop. On first turns alone, P99 TTFT fell from 1,803 to 864 ms, a difference of almost a second. On follow-ups it fell from 295 to 243 ms.
+
+![TPOT in the same two replays. The median across all requests fell from 4.57 to 4.25 ms. P99 moved in opposite directions for first turns and follow-ups.](./images/cluster-tpot.png)
+
+P99 TPOT across all requests fell from 21.39 to 20.20 ms, a 5.6% drop. On follow-ups it fell from 14.73 to 13.55 ms, but on first turns it actually rose from 24.19 to 27.13 ms.
+
+Of course, each run had only 140 first turns. With the evaluator’s nearest-rank method, P99 is the 139th value in ascending order, or the second-slowest request. A few sessions can move that P99 quite a bit.
 
 We also ran a separate long-context stress test on the five machines. We constructed five different sets of release records, each about 1M tokens long, and asked the model to follow references between records to find a specific receipt. We sent all five requests at once, with 5,084,866 input tokens in the first round, and all five finished in 41.2 seconds. We then asked follow-up questions on those histories. Five requests took 0.64 seconds, and the next 10 took 1.15 seconds. Half of the 20 answers had to be plain text and the other half tool calls. All were correct. The service also completed all 25 multi-turn tool workflows and solved 21 of 24 harder math problems. On the other three it spent all 16,384 tokens on reasoning.
 
