@@ -5,6 +5,8 @@ pubDate: '2026-12-18'
 heroImage: '../../../assets/blog/when-we-no-longer-understand-code.png'
 ---
 
+**TLDR: Who cares?**
+
 We’re entering a rather curious age. Our ability to produce software has never been greater, yet our ability to understand the software we produce may be declining faster than ever.
 
 As agents take over more of the coding, it gets harder for humans to review it. Some of the code is getting so convoluted that even reviewing it is a headache. So we pin our hopes on testing and formal verification, trying to guarantee the “correctness” of the entire system in some way a machine can understand.
