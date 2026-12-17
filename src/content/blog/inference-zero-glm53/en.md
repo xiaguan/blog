@@ -71,27 +71,36 @@ So what we control here is the arrival rate of new sessions. Sessions arrive ind
 
 The development set for the five-machine tests also has 140 sessions, but the tasks differ from those used for the two agent session plots above. They come from GLM-5.3, Exgentic, and LMCache traces and include conversations that have undergone context compaction. Timing starts on the first turn this time. We set `temperature=0` and `reasoning_effort=max` and let the model generate until EOS or a limit of 16,384 tokens.
 
-Astra ran 12 full replays on the development set. Two of them used the same `bench --rate 5000` command, with changes to the engine in between.
+Astra ran 12 full replays on the development set. The plot shows them in chronological order. The vertical axis is the `rate` passed to `bench`, in new sessions per minute.
+
+![All 12 development replays on five machines, with 140 sessions each. Runs 2, 4, 6, and 10 failed the queueing check. The other 8 passed.](./images/cluster-history.png)
+
+Across all 12 runs, the highest P99 TTFT was just 1.38 seconds, and the highest P99 TPOT was 21.88 ms. Both the engine and the load changed along the way. Only runs 10 and 12 used the same `bench --rate 5000` command.
 
 | | Run 10 | Run 12 |
 | --- | ---: | ---: |
 | Successful requests | 3,939 / 3,939 | 3,939 / 3,939 |
 | P99 TTFT | 484 ms | 383 ms |
 | P99 TPOT | 21.39 ms | 20.20 ms |
+| Queue growth from Q2 to Q4 | 42.2% | 16.8% |
 | Passed | No | Yes |
 
 TTFT includes queueing time and ends when the client receives the first nonempty chunk of reasoning, text, or a tool call. For requests generating at least two tokens, TPOT is the time from that point to `[DONE]` divided by the number of output tokens minus one. Both runs met the limits of 2 seconds for P99 TTFT and 40 ms for P99 TPOT. The client also has to issue requests on schedule. If its P99 dispatch delay reaches 100 ms, we have to repeat the run.
 
-Run 10 failed the queueing check. With a finite set of requests, even if the engine can no longer keep up with arrivals, P99 can still meet the target if the client stops sending new requests soon enough. So during the window in which new sessions arrive, the evaluator also counts how many requests are still waiting for their first output.
+Runs 2, 4, 6, and 10 all failed the queueing check. With a finite set of requests, even if the engine can no longer keep up with arrivals, P99 can still meet the target if the client stops sending new requests soon enough. So during the window in which new sessions arrive, the evaluator also counts how many requests are still waiting for their first output.
 
-It takes 100 evenly spaced samples over that window, divides them into four quarters, and averages each quarter separately.
+![Five machines, 140 sessions starting in 1.68 seconds. The left panel shows requests awaiting first output in runs 10 and 12. The right shows queue growth and P99 TTFT and TPOT across all 3,939 requests in each run.](./images/cluster-burst.png)
+
+Each line on the left shows 100 evenly spaced samples over that window. Divide them into four quarters and average the 25 samples in each, and you get the squares and circles on the plot.
 
 | Requests waiting for first output | Q1 | Q2 | Q3 | Q4 |
 | --- | ---: | ---: | ---: | ---: |
 | Run 10 | 18.08 | 31.44 | 37.40 | 44.72 |
 | Run 12 | 17.32 | 30.32 | 31.80 | 35.40 |
 
-If the queue keeps growing and the mean in Q4 exceeds the mean in Q2 by at least 25% and at least two requests, the run fails. The queue actually grew in both runs, by 42% and 17% respectively.
+If the mean increases from Q2 to Q3 and again from Q3 to Q4, and the Q4 mean exceeds the Q2 mean by at least 25% and at least two requests, the run fails. The queue actually grew in both runs, by 42.2% in run 10 and 16.8% in run 12.
+
+Run 10 already used the cross-machine KV pool I’ll describe later. By run 12, Astra had increased the router’s penalty for busy workers, changed when workers run decode separately, and revised some GPU kernels. We ran each of these two builds once at 5,000 sessions per minute. We never tested the original build at that rate. So we can see the combined effect of the later changes here, but we can’t isolate the benefit of sharing KV across machines.
 
 I think it’s easy to misread `rate` here. With a fixed count of 140 sessions at 5,000 per minute, all 140 start within 1.68 seconds. Each quarter in the table spans only 420 ms. Run 12 generated 2,392,483 tokens in total, and by the time the last session finished, 28 minutes and 54 seconds had elapsed. What we measured was how five machines handled a burst like this. We still haven’t measured the steady-state load they can sustain if new coding agents keep arriving.
 
@@ -202,6 +211,10 @@ It then picked 10 policies to test on the five machines and retested the finalis
 | T8 | 251.7 | 1,285 | 30.4 | 42.7 | 22 / 32 |
 
 All latencies are in milliseconds. T3 bases its decision on how far behind schedule the next decode step is and how many rows are waiting for prefill. T6 adds the clock that starts at the first token. T8 shortens the initial time allowance as the queue grows.
+
+![Four scheduling policies on the same 32 synthetic bursts. The panels show mean TTFT, the worst P99 TPOT across bursts, and the number of bursts passed. The dashed line marks the 40 ms P99 TPOT limit for each burst.](./images/cluster-scheduler.png)
+
+T6 passed all 21 bursts the original scheduler passed, plus 4 more. Mean TTFT fell by 14 ms, while P99 TPOT across all requests rose from 27.1 ms to 28.8 ms.
 
 T8 had the lowest mean and P99 TTFT, and its P99 TPOT across all requests was only 30.4 ms. But we have a P99 requirement for each replay, and looking at individual bursts, two exceeded 40 ms. T3 and T6 met that requirement on all 32 bursts. Taking queueing and the other requirements into account, both passed 25.
 
