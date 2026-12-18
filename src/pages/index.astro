@@ -1,8 +1,6 @@
 ---
-import { Image } from 'astro:assets';
-import blueHour from '../assets/blue-hour.png';
-import Links from '../components/Links.astro';
-import { SERIES, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import FormattedDate from '../components/FormattedDate.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import Page from '../layouts/Page.astro';
 import { getSeries, getSortedPosts, type Post, postHref } from '../lib/posts';
 
@@ -11,282 +9,102 @@ const series = getSeries(posts);
 const yearOf = (post: Post) => post.data.pubDate.getFullYear();
 const years = [...new Set(posts.map(yearOf))];
 const shortTitle = (title: string) => title.replace(/^[^:：]+[:：]\s*/, '');
-const pad = (n: number) => String(n).padStart(2, '0');
-
-const building = [
-	{ name: 'kern', href: 'https://github.com/pegainfer-project/kern' },
-	{ name: 'pegainfer', href: SERIES.pegainfer.repo },
-	{ name: 'Pegaflow', href: SERIES.pegaflow.repo },
-];
-const contributing = [
-	{ name: 'Mooncake', href: 'https://github.com/kvcache-ai/Mooncake' },
-	{ name: 'vLLM', href: 'https://github.com/vllm-project/vllm' },
-	{ name: 'SGLang', href: 'https://github.com/sgl-project/sglang' },
-];
+const monthDay = { month: 'short', day: '2-digit' } as const;
 ---
 
-<Page title={SITE_TITLE} description={SITE_DESCRIPTION} dusk>
-	<section class="cover">
-		<Image
-			class="painting"
-			src={blueHour}
-			widths={[768, 1152, 1536]}
-			sizes="(max-width: 680px) 185vw, (max-width: 1536px) 100vw, 1536px"
-			format="webp"
-			quality={91}
-			alt="暮色里的公园长椅上坐着一个模糊的人影，路灯刚亮。画的右下角贴着一小片白天的云。"
-			loading="eager"
-			fetchpriority="high"
-		/>
-		<div class="title">
-			<h1>reading, writing, thinking</h1>
-			<p>Jinyang Su <span>/</span> Systems &amp; Inference</p>
-		</div>
-		<p class="motto" lang="zh-CN">善弈者谋势。</p>
-		<span class="stamp mono" aria-hidden="true">DEC 2026</span>
-	</section>
+<Page title={SITE_TITLE} description={SITE_DESCRIPTION}>
+	<header>
+		<h1>Jinyang Su</h1>
+		<p>I build systems for LLM inference.</p>
+		<ul class="outline motto">
+			<li>reading, writing, thinking</li>
+			<li lang="zh-CN">善弈者谋势。</li>
+		</ul>
+	</header>
 
-	<section class="writing" id="writing">
-		{years.map((year, index) => (
+	<section id="writing" aria-label="Posts">
+		{years.map((year) => (
 			<>
-				<div class="heading">
-					{index === 0 && <h2>Writing</h2>}
-					<h3 class="mono">{year}</h3>
-				</div>
-				<ul class="posts">
-					{posts.filter((post) => yearOf(post) === year).map((post) => {
-						const date = post.data.pubDate;
-						return (
-							<li>
+				<h2>{year}</h2>
+				<ul class="outline posts">
+					{posts.filter((post) => yearOf(post) === year).map((post) => (
+						<li>
+							<div class="row">
 								<a href={postHref(post)} title={post.data.description} class:list={{ original: post.english }}>
-									<time class="mono" datetime={date.toISOString()}>{pad(date.getMonth() + 1)}.{pad(date.getDate())}</time>
-									<span>
-										{post.data.title}
-										{post.id === 'llm-coin-flip-probability' && (
-											<svg viewBox="0 0 112 44" fill="none" aria-hidden="true" class="coins">
-												<g stroke="#ebd5aa" stroke-width="1.7" transform="rotate(-18 22 27)">
-													<ellipse cx="22" cy="28" rx="20" ry="10" fill="#877254"/>
-													<ellipse cx="22" cy="25" rx="20" ry="10" fill="#c5a574"/>
-													<ellipse cx="22" cy="25" rx="15.7" ry="7.1" stroke="#957753"/>
-													<path d="m19 26 7-4-3 7m-5-1 9-1"/>
-												</g>
-												<g stroke="#eee4cc" stroke-width="1.7" transform="rotate(-39 67 20)">
-													<ellipse cx="67" cy="22" rx="21" ry="9" fill="#846d52"/>
-													<ellipse cx="67" cy="19" rx="21" ry="9" fill="#b7b5a9"/>
-													<ellipse cx="67" cy="19" rx="17" ry="6.4" stroke="#838684"/>
-													<path d="m61 20 9-4-2 6m-6 0 11-2"/>
-												</g>
-												<path d="M93 30q5-3 5-10m0 16q9-4 10-13" stroke="#d2c49f" stroke-linecap="round" stroke-width="1.6"/>
-											</svg>
-										)}
-									</span>
-									<span aria-hidden="true" class="arrow">↗</span>
+									{post.data.title}
 								</a>
 								{post.english && (
 									<a class="english" lang="en" href={postHref(post.english)} title={post.english.data.description}>
-										<time class="mono" datetime={date.toISOString()}>{pad(date.getMonth() + 1)}.{pad(date.getDate())}</time>
-										<span>{post.english.data.title}</span>
-										<span aria-hidden="true" class="arrow">↗</span>
+										{post.english.data.title}
 									</a>
 								)}
-							</li>
-						);
-					})}
+								<span class="date mono">
+									<FormattedDate date={post.data.pubDate} format={monthDay} />
+								</span>
+							</div>
+						</li>
+					))}
 				</ul>
 			</>
 		))}
 	</section>
 
-	<section class="projects">
+	<section>
 		<h2>Series</h2>
-		<ul class="entries">
+		<ul class="outline">
 			{series.map((s) => (
 				<li id={s.name}>
-					<a href={s.repo}>{s.title} ↗</a>
-					<p>{s.description}</p>
-					<ol>
+					<a href={s.repo}>{s.title}</a>
+					<ul class="numbered">
 						{s.parts.map((post) => (
-							<li>
-								<a href={postHref(post)}>{shortTitle(post.data.title)}</a>
-							</li>
+							<li><a href={postHref(post)}>{shortTitle(post.data.title)}</a></li>
 						))}
-					</ol>
+					</ul>
 				</li>
 			))}
 		</ul>
-		<p>
-			Jinyang Su — LLM inference engineer, ex-database storage.
-			Building <Links items={building} />. Contributing to <Links items={contributing} />.
-		</p>
 	</section>
 </Page>
 
 <style>
-	.cover {
-		height: 45cqw;
-		position: relative;
-	}
-	.painting {
-		position: absolute;
-		width: 100%;
-		inset: 0 0 auto;
-		filter: none;
-		border-radius: 0;
-		margin: 0;
-		pointer-events: none;
-		mask-image: linear-gradient(black 68%, transparent 100%);
-	}
-	.title {
-		position: absolute;
-		top: 6.3cqw;
-		left: var(--edge);
-		color: var(--title);
-		text-shadow: 0 1px 5px #0b325f66;
-	}
 	h1 {
-		font: 400 6.35cqw/1.26 var(--script);
-		letter-spacing: .01em;
-		margin: 0;
-		transform: rotate(-1.2deg);
-		transform-origin: left;
+		margin: 0 0 .7rem;
+		font-size: 2rem;
+		font-weight: 700;
 	}
-	.title p {
-		margin: .7cqw 0 0 2.5cqw;
-		font: 400 clamp(.85rem, 1.46cqw, 1.4rem)/1.45 var(--serif);
-		letter-spacing: .12em;
+	p {
+		margin-bottom: .5rem;
 	}
-	.title span { margin: 0 .42em; }
 	.motto {
-		position: absolute;
-		left: var(--edge);
-		bottom: 4.8cqw;
-		margin: 0;
-		transform: rotate(-2deg);
-		color: var(--title);
-		font: 400 clamp(1.25rem, 2.6cqw, 2.5rem)/1.1 'Long Cang', 'Kaiti SC', cursive;
-		letter-spacing: .05em;
-	}
-	.stamp {
-		position: absolute;
-		color: #afbd90;
-		opacity: .82;
-		font-size: 1.19cqw;
-		line-height: 1.1;
-		letter-spacing: .04em;
-		padding: .15em .42em;
-		border: .11em solid currentColor;
-		border-radius: .15em;
-		transform: rotate(-9deg);
-		bottom: 1.75cqw;
-		right: 12.5%;
-	}
-	.writing, .projects {
-		position: relative;
-		margin: 0 var(--edge);
+		color: color-mix(in srgb, var(--text) 50%, var(--text-muted));
 	}
 	h2 {
-		color: var(--title);
-		font: italic 400 clamp(2rem, 3.2cqw, 3.1rem)/1.3 var(--serif);
-		margin: 0;
-		width: fit-content;
-		position: relative;
-		letter-spacing: .015em;
+		margin: 2.5rem 0 .85rem;
+		font-size: 1.3rem;
 	}
-	h2::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		bottom: -.025em;
-		width: 81%;
-		height: .11em;
-		transform: rotate(-4deg);
-		background: var(--green);
-		clip-path: polygon(0 60%, 20% 27%, 76% 0, 100% 44%, 85% 56%, 39% 58%, 2% 100%);
+	.posts li {
+		margin-bottom: .55rem;
 	}
-	.heading {
-		display: flex;
+	.row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: baseline;
-		gap: 1.6rem;
-		padding-bottom: 1.35cqw;
-		color: var(--title);
-		font-size: clamp(.94rem, 1.52cqw, 1.45rem);
+		gap: 1rem;
 	}
-	.heading h3 { margin: 0; font-weight: 400; }
-	.posts + .heading { margin-top: 2rem; }
-	.writing a, .entries a { color: var(--title); text-decoration: none; }
-	.writing a:hover, .entries a:hover { color: var(--blue); }
-	.posts, .entries { margin: 0; padding: 0; list-style: none; }
-	.posts li, .entries > li {
-		margin: 0;
-		border-top: 1px solid var(--border);
+	a {
+		color: var(--text);
+		text-decoration: none;
 	}
-	.posts { border-bottom: 1px solid var(--border); }
-	.posts a {
-		display: grid;
-		grid-template-columns: 9cqw 1fr auto;
-		align-items: center;
-		gap: .5rem;
-		padding: .84cqw .6cqw;
-		font: 400 clamp(1.2rem, 1.96cqw, 1.9rem)/1.42 var(--serif);
-		letter-spacing: .012em;
+	a:hover {
+		color: var(--blue);
 	}
-	:global(html:not([data-post-lang='en'])) .posts .english,
-	:global(html[data-post-lang='en']) .posts .original {
+	.date {
+		color: color-mix(in srgb, var(--text) 25%, var(--text-muted));
+		font-size: .8rem;
+		white-space: nowrap;
+	}
+	:global(html:not([data-post-lang='en'])) .english,
+	:global(html[data-post-lang='en']) .original {
 		display: none;
-	}
-	.posts time {
-		color: var(--text-muted);
-		font-size: .68em;
-		letter-spacing: .045em;
-	}
-	.arrow { font-size: .85em; }
-	.coins {
-		width: 3.6em;
-		margin-left: .9em;
-		vertical-align: middle;
-		opacity: .88;
-	}
-	.projects { padding: clamp(3rem, 6cqw, 6rem) 0 2rem; }
-	.projects h2 { margin-bottom: 1.5rem; }
-	.entries {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		column-gap: 5cqw;
-	}
-	.entries > li { padding: 1.1rem 0; scroll-margin-top: 2rem; }
-	.entries > li > a { font-size: 1.06rem; font-weight: 500; }
-	.projects p { font-size: .89rem; margin: .4em 0 0; color: var(--text-muted); }
-	.projects ol { list-style-type: decimal-leading-zero; padding-left: 1.8rem; margin: .8rem 0 0; font-size: .92rem; }
-	.projects ol a { color: var(--text); }
-	.projects ol li::marker { font-family: var(--font-mono); font-size: .8em; }
-	@media (min-width: 1537px) {
-		.painting {
-			mask-image: linear-gradient(black 68%, transparent 100%),
-				linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
-			mask-composite: intersect;
-		}
-	}
-	@media (max-width: 900px) {
-		.entries { grid-template-columns: 1fr; }
-		.posts a { padding-block: .7rem; }
-		.coins { width: 2.8em; margin-left: .4em; }
-	}
-	@media (max-width: 680px) {
-		.cover { height: calc(83cqw + 3rem); }
-		.painting {
-			width: 185%;
-			max-width: none;
-			left: -85%;
-			top: 3rem;
-			mask-image: linear-gradient(transparent, black 13%, black 65%, transparent 83%);
-		}
-		.title { top: 4.7rem; }
-		h1 { font-size: 8.8cqw; }
-		.title p { font-size: clamp(.7rem, 2.7cqw, .95rem); margin: 1.5cqw 0 0; }
-		.motto { bottom: 7cqw; font-size: 4.9cqw; }
-		.stamp { font-size: 2.24cqw; right: 21%; bottom: 3.2cqw; }
-		.heading { gap: .8rem; padding-bottom: 1rem; }
-		.posts a { grid-template-columns: 3rem 1fr auto; align-items: baseline; font-size: 1.12rem; padding: .9rem 0; }
-		.coins { display: none; }
 	}
 </style>

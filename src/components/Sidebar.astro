@@ -127,6 +127,21 @@ const nav = [
 		}
 	}
 
+	@media (max-width: 380px) {
+		.square {
+			display: none;
+		}
+		.sidebar, .nav {
+			gap: .6rem;
+		}
+		.brand {
+			font-size: .95rem;
+		}
+		.nav {
+			font-size: .8rem;
+		}
+	}
+
 	:global(.dusk) .sidebar {
 		position: absolute;
 		z-index: 1;
